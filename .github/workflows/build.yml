@@ -1,0 +1,56 @@
+name: Build macOS App
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: macos-14
+            xcode: "15.4"
+            name: "macOS14-Intel"
+          - os: macos-15
+            xcode: "16.2"
+            name: "macOS15-Universal"
+
+    runs-on: ${{ matrix.os }}
+    name: Build on ${{ matrix.name }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode ${{ matrix.xcode }}
+        run: sudo xcode-select -s /Applications/Xcode_${{ matrix.xcode }}.app
+
+      - name: Build Release
+        run: |
+          xcodebuild -project WiFiChannelAnalyzer.xcodeproj \
+                     -scheme WiFiChannelAnalyzer \
+                     -configuration Release \
+                     -derivedDataPath build \
+                     clean build
+
+      - name: Create DMG
+        run: |
+          mkdir -p dist
+          cp -r build/Build/Products/Release/WiFiChannelAnalyzer.app dist/
+          hdiutil create -volname "WiFiChannelAnalyzer" \
+                        -srcfolder dist/WiFiChannelAnalyzer.app \
+                        -ov -format UDZO \
+                        dist/WiFiChannelAnalyzer-${{ matrix.name }}.dmg
+
+      - name: Upload DMG
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiChannelAnalyzer-${{ matrix.name }}
+          path: dist/*.dmg
+
+      - name: Upload App
+        uses: actions/upload-artifact@v4
+        with:
+          name: WiFiChannelAnalyzer-${{ matrix.name }}-app
+          path: dist/WiFiChannelAnalyzer.app
